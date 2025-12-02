@@ -32,9 +32,11 @@ public class Servidor {
 
                             BufferedReader readerSocket = new BufferedReader(new InputStreamReader(socket.getInputStream()));
                             PrintWriter writerSocket = new PrintWriter(socket.getOutputStream(), true);
+
                             String mensajeRecibido;
 
                             while ((mensajeRecibido = readerSocket.readLine()) != null && !socket.isClosed()) {
+
                                 try {
                                     if (mensajeRecibido.matches("^LOOKUP [A-Z] .+$")) {
                                         String[] infoDNS = mensajeRecibido.split(" ");
@@ -47,7 +49,20 @@ public class Servidor {
                                             }
                                         }
                                         if (!encontrado) {writerSocket.println("404 Not Found");}
+                                    } else if (mensajeRecibido.equalsIgnoreCase("list")) {
+                                        writerSocket.println("150 Inicio listado");
+                                        for (HashMap.Entry<String, List<Registro>> entry : hashMapDNS.entrySet()) {
+                                            StringBuilder mensajeAMandar = new StringBuilder();
+                                            mensajeAMandar.append(entry.getKey()).append(" ");
+                                            for (Registro registro : entry.getValue()) {
+                                                mensajeAMandar.append(registro.getTipo()).append(" ").append(registro.getValor());
+                                                writerSocket.println(entry.getKey() + " " + mensajeAMandar);
+                                            }
+                                        }
+                                        writerSocket.println("226 Fin listado");
+
                                     } else if (mensajeRecibido.equalsIgnoreCase("EXIT")) {
+                                        System.out.println("hola");
                                         socket.close();
                                     } else {writerSocket.println("400 BAD REQUEST");}
                                 } catch (Exception e) {

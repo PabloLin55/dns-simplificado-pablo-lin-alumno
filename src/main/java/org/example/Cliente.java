@@ -18,7 +18,7 @@ public class Cliente {
                     break;
                 }
                 String mensajeRecibido;
-                if ((mensajeRecibido = reader.readLine()) != null) {
+                while ((mensajeRecibido = reader.readLine()) != null) {
                     System.out.println(mensajeRecibido);
                 }
             }
