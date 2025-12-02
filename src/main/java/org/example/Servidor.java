@@ -33,18 +33,27 @@ public class Servidor {
                             BufferedReader readerSocket = new BufferedReader(new InputStreamReader(socket.getInputStream()));
                             PrintWriter writerSocket = new PrintWriter(socket.getOutputStream(), true);
                             String mensajeRecibido;
+
                             while ((mensajeRecibido = readerSocket.readLine()) != null && !socket.isClosed()) {
-                                if (mensajeRecibido.matches("^LOOKUP [A-Z] .+$")) {
-                                    String[] infoDNS = mensajeRecibido.split(" ");
-                                    List<Registro> registros = hashMapDNS.get(infoDNS[2]);
-                                    for (Registro registro : registros) {
-                                        if (registro.getTipo().equals(infoDNS[1])) {
-                                            writerSocket.println("200 " + registro.getValor());
+                                try {
+                                    if (mensajeRecibido.matches("^LOOKUP [A-Z] .+$")) {
+                                        String[] infoDNS = mensajeRecibido.split(" ");
+                                        List<Registro> registros = hashMapDNS.get(infoDNS[2]);
+                                        boolean encontrado = false;
+                                        for (Registro registro : registros) {
+                                            if (registro.getTipo().equals(infoDNS[1])) {
+                                                writerSocket.println("200 " + registro.getValor());
+                                                encontrado = true;
+                                            }
                                         }
-                                    }
-                                } else if (mensajeRecibido.equalsIgnoreCase("EXIT")) {
-                                    socket.close();
-                                } else {writerSocket.println("500 BAD REQUEST");}
+                                        if (!encontrado) {writerSocket.println("404 Not Found");}
+                                    } else if (mensajeRecibido.equalsIgnoreCase("EXIT")) {
+                                        socket.close();
+                                    } else {writerSocket.println("400 BAD REQUEST");}
+                                } catch (Exception e) {
+                                    writerSocket.println("500 Server Error");
+                                    e.printStackTrace();
+                                }
                             }
                         } catch (IOException e) {
                             System.out.println("Cliente ha salido...");
@@ -54,7 +63,7 @@ public class Servidor {
                     System.out.println("cliente fuera");
                 }
             } else {
-                System.out.println("El arhivo DNS no existe.");
+                System.out.println("El archivo DNS no existe.");
             }
 
         } catch(IOException e) {
