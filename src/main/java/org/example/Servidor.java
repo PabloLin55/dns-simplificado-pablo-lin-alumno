@@ -1,0 +1,64 @@
+package org.example;
+
+import java.io.*;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+public class Servidor {
+    public static void main(String[] args) {
+        try {
+            File archivoDNS = new File("archivoDNS");
+            if (archivoDNS.exists()) {
+                HashMap<String, List<Registro>> hashMapDNS = new HashMap<>();
+                BufferedReader reader = new BufferedReader(new FileReader(archivoDNS));
+                String linea;
+                while ((linea = reader.readLine()) != null) {
+                    //para futuro -> si esta clave esta en e, hashmap, entonces dame su lista para ñadir otro regsitro.
+                    String[] infoDNS = linea.split("   ");
+                    Registro registro = new Registro(infoDNS[1], infoDNS[2]);
+                    ArrayList<Registro> listaRegistros = new ArrayList<>();
+                    listaRegistros.add(registro);
+                    hashMapDNS.put(infoDNS[0], listaRegistros);
+                }
+                try (ServerSocket serverSocket = new ServerSocket(5000)) {
+                    while (true) {
+                        try {
+                            System.out.println("Esperando Conexión...");
+                            Socket socket = serverSocket.accept();
+                            System.out.println("Conectado");
+
+                            BufferedReader readerSocket = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                            PrintWriter writerSocket = new PrintWriter(socket.getOutputStream(), true);
+                            String mensajeRecibido;
+                            while ((mensajeRecibido = readerSocket.readLine()) != null && !socket.isClosed()) {
+                                if (mensajeRecibido.matches("^LOOKUP [A-Z] .+$")) {
+                                    String[] infoDNS = mensajeRecibido.split(" ");
+                                    List<Registro> registros = hashMapDNS.get(infoDNS[2]);
+                                    for (Registro registro : registros) {
+                                        if (registro.getTipo().equals(infoDNS[1])) {
+                                            writerSocket.println("200 " + registro.getValor());
+                                        }
+                                    }
+                                } else if (mensajeRecibido.equalsIgnoreCase("EXIT")) {
+                                    socket.close();
+                                } else {writerSocket.println("500 BAD REQUEST");}
+                            }
+                        } catch (IOException e) {
+                            System.out.println("Cliente ha salido...");
+                        }
+                    }
+                } catch (IOException e) {
+                    System.out.println("cliente fuera");
+                }
+            } else {
+                System.out.println("El arhivo DNS no existe.");
+            }
+
+        } catch(IOException e) {
+            e.printStackTrace();
+        }
+    }
+}
