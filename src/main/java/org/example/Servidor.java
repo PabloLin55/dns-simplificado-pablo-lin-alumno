@@ -24,7 +24,7 @@ public class Servidor {
 
                         while ((mensajeRecibido = readerSocket.readLine()) != null && !socket.isClosed()) {
 
-                            mensajeRecibido = procesarBackspace(mensajeRecibido);
+                            mensajeRecibido = limpiarConRegex(mensajeRecibido);
 
                             try {
                                 if (mensajeRecibido.matches("^LOOKUP [A-Z]+ .+$")) {
@@ -52,12 +52,13 @@ public class Servidor {
     public static void enviarLista(HashMap<String, List<Registro>> hashMapDNS, PrintWriter writerSocket) {
         writerSocket.println("150 Inicio listado");
         for (HashMap.Entry<String, List<Registro>> entry : hashMapDNS.entrySet()) {
-            StringBuilder mensajeAMandar = new StringBuilder();
-            mensajeAMandar.append(entry.getKey()).append(" ");
             for (Registro registro : entry.getValue()) {
-                mensajeAMandar.append(registro.getTipo()).append(" ").append(registro.getValor());
-                writerSocket.println(entry.getKey() + " " + mensajeAMandar);
+                StringBuilder mensajeAMandar = new StringBuilder();
+                mensajeAMandar.append(entry.getKey()).append(" ");
+                mensajeAMandar.append(" ").append(registro.getTipo()).append(" ").append(registro.getValor());
+                writerSocket.println(mensajeAMandar);
             }
+
         }
         writerSocket.println("226 Fin listado");
     }
@@ -88,10 +89,16 @@ public class Servidor {
             while ((linea = reader.readLine()) != null) {
                 //para futuro -> si esta clave esta en e, hashmap, entonces dame su lista para ñadir otro regsitro.
                 String[] infoDNS = linea.split("\\s+");
-                Registro registro = new Registro(infoDNS[1], infoDNS[2]);
-                ArrayList<Registro> listaRegistros = new ArrayList<>();
-                listaRegistros.add(registro);
-                hashMapDNS.put(infoDNS[0], listaRegistros);
+                if (hashMapDNS.containsKey(infoDNS[0])) {
+                    List<Registro> listaRegistros = hashMapDNS.get(infoDNS[0]);
+                    listaRegistros.add(new Registro(infoDNS[1], infoDNS[2]));
+                    hashMapDNS.put(infoDNS[0], listaRegistros);
+                } else {
+                    Registro registro = new Registro(infoDNS[1], infoDNS[2]);
+                    ArrayList<Registro> listaRegistros = new ArrayList<>();
+                    listaRegistros.add(registro);
+                    hashMapDNS.put(infoDNS[0], listaRegistros);
+                }
             }
         return hashMapDNS;
     } catch (IOException e) {
@@ -100,24 +107,31 @@ public class Servidor {
         }
     }
 
-    public static String procesarBackspace(String mensaje) {
-        StringBuilder resultado = new StringBuilder();
+    // Versión alternativa con Regex (más concisa)
+    public static String limpiarConRegex(String mensajeRecibido) {
+        if (mensajeRecibido == null) return "";
 
-        for (char c : mensaje.toCharArray()) {
-            if (c == '\b' || c == 0x7F) { // ASCII 8 o ASCII 127
-                if (resultado.length() > 0) {
-                    resultado.deleteCharAt(resultado.length() - 1);
+        // Eliminar secuencias ANSI completas (ESC[....X)
+        String sinANSI = mensajeRecibido.replaceAll("\\x1B\\[[0-9;]*[A-Za-z]", "");
+        sinANSI = sinANSI.replaceAll("\\x1B\\[[0-9;]*~", ""); // Para teclas como F1-F12
+
+        // Eliminar ESC individual seguido de cualquier cosa (secuencias cortas)
+        sinANSI = sinANSI.replaceAll("\\x1B.", "");
+
+        // Procesar backspaces manualmente
+        StringBuilder sb = new StringBuilder();
+        for (char c : sinANSI.toCharArray()) {
+            if (c == '\b' || c == 0x7F) {
+                if (sb.length() > 0) {
+                    sb.deleteCharAt(sb.length() - 1);
                 }
-            } else if (c == 0x1B) { // Escape character (ESC)
-                // Podemos ignorar secuencias de escape completas
-                // o manejar según sea necesario
-                continue;
-            } else {
-                resultado.append(c);
+            } else if (c >= 0x20 || c == '\n' || c == '\r' || c == '\t') {
+                sb.append(c);
             }
+            // Ignorar otros caracteres de control
         }
 
-        return resultado.toString();
+        return sb.toString();
     }
 
 
