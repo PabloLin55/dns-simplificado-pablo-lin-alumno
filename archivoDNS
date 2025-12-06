@@ -7,3 +7,5 @@ wikipedia.org   MX   mx1.mail.com
 wikipedia.org   MX   mx2.mail.com
 google.com MX hola@.com
 amazon.com CNAME amazon
+wikipedia.org CNAME wikipedia
+google.com MX hola2@.com
