@@ -6,6 +6,7 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Servidor {
     public static void main(String[] args) {
@@ -18,7 +19,8 @@ public class Servidor {
                         Socket socket = serverSocket.accept();
                         System.out.println("Conectado");
 
-                        BufferedReader readerSocket = new BufferedReader(new InputStreamReader(socket.getInputStream()));                         PrintWriter writerSocket = new PrintWriter(socket.getOutputStream(), true);
+                        BufferedReader readerSocket = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                        PrintWriter writerSocket = new PrintWriter(socket.getOutputStream(), true);
 
                         String mensajeRecibido;
 
@@ -31,8 +33,10 @@ public class Servidor {
                                     responderLookUp(hashMapDNS, writerSocket, mensajeRecibido);
                                 } else if (mensajeRecibido.equalsIgnoreCase("list")) {
                                     enviarLista(hashMapDNS, writerSocket);
+                                } else if (mensajeRecibido.matches("^REGISTER .+ (A|MX|CNAME) .+$")) {
+                                    introducirRegistro(mensajeRecibido, writerSocket, hashMapDNS);
+                                    hashMapDNS = obtenerRegistrosDNS();
                                 } else if (mensajeRecibido.equalsIgnoreCase("EXIT")) {
-                                    System.out.println("hola");
                                     socket.close();
                                 } else {writerSocket.println("400 BAD REQUEST");}
                             } catch (Exception e) {
@@ -87,7 +91,6 @@ public class Servidor {
             BufferedReader reader = new BufferedReader(new FileReader(archivoDNS));
             String linea;
             while ((linea = reader.readLine()) != null) {
-                //para futuro -> si esta clave esta en e, hashmap, entonces dame su lista para ñadir otro regsitro.
                 String[] infoDNS = linea.split("\\s+");
                 if (hashMapDNS.containsKey(infoDNS[0])) {
                     List<Registro> listaRegistros = hashMapDNS.get(infoDNS[0]);
@@ -132,6 +135,39 @@ public class Servidor {
         }
 
         return sb.toString();
+    }
+
+    public static void introducirRegistro(String mensajeRecibido, PrintWriter writerSocket, HashMap<String, List<Registro>> hashMapDNS) {
+        File archivoDNS = new File("archivoDNS");
+        try (FileWriter fileWriter = new FileWriter(archivoDNS, true)) {
+             String[] infoDNS = mensajeRecibido.split("\\s+");
+             StringBuilder registro = new StringBuilder();
+             registro.append(infoDNS[1]).append(" ").append(infoDNS[2]).append(" ").append(infoDNS[3]).append("\n");
+             boolean cnameRepetido = false;
+             boolean registroRepetido = false;
+             for (Map.Entry<String, List<Registro>> entry : hashMapDNS.entrySet()) {
+                 if (infoDNS[1].equals(entry.getKey())) {
+                     for (Registro r: entry.getValue()) {
+                         if (r.getTipo().equals(infoDNS[2]) && r.getValor().equals(infoDNS[3])) {
+                             registroRepetido = true;
+                         }
+                         if (r.getTipo().equals("CNAME") && infoDNS[2].equals("CNAME")) {
+                             cnameRepetido = true;
+                         }
+                     }
+                 }
+             }
+             if (!cnameRepetido && !registroRepetido) {
+                 fileWriter.write(registro.toString());
+                 writerSocket.println("200 Record added");
+             } else if (cnameRepetido) {
+                 writerSocket.println("Error: un mismo dominio no puede tener varios CNAME.");
+             } else {writerSocket.println("Error: El registro que quiere anadir ya existe.");}
+
+        } catch (IOException e) {
+            throw new RuntimeException();
+        }
+
     }
 
 
